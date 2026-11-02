@@ -13,7 +13,7 @@ Studierende registrieren sich mit ihrer Uni-Mail, erhalten einen Link per E-Mail
 | Frontend | Angular 20 + Angular Material |
 | Backend | Express.js (Node 22) |
 | Monorepo | Nx 21 |
-| Storage | Academic Cloud via WebDAV |
+| Storage | Academic Cloud (ownCloud oder Nextcloud) via WebDAV |
 | Mail | SMTP Uni Hildesheim |
 | Deploy | Docker + Watchtower + GitHub Actions, hinter NetBird (TLS) |
 
@@ -49,7 +49,7 @@ Die Konfiguration kommt aus Umgebungsvariablen (Zuordnung in `apps/api/src/confi
 | `UNI_MAIL` | Absender-E-Mail-Adresse |
 | `ACC_USERNAME` | AcademicCloud-Username |
 | `ACC_PASSWORD` | AcademicCloud App-Passwort |
-| `ACC_HOST` | WebDAV-URL (Standard: Academic Cloud) |
+| `ACC_HOST` | WebDAV-URL. Standard: ownCloud (`sync.academiccloud.de`, wird zum 31.12.2026 abgeschaltet). Nextcloud: `https://files.academiccloud.de/remote.php/dav/files/<USER-ID>`, Umstellung nur über `ACC_HOST`, `ACC_USERNAME` und `ACC_PASSWORD` |
 | `DOMAIN` | Öffentliche Domain, z.B. `https://learnmat.example.de` |
 | `TRUST_PROXY` | `true` hinter einem Reverse Proxy (NetBird), nötig für das Rate-Limit pro IP |
 

@@ -41,7 +41,8 @@ ENV NODE_CONFIG_DIR=/app/dist/apps/api/configs
 # UNI_MAIL       - University sender email
 # ACC_USERNAME   - AcademicCloud username
 # ACC_PASSWORD   - AcademicCloud app password
-# ACC_HOST       - AcademicCloud WebDAV URL (default below)
+# ACC_HOST       - WebDAV URL, ownCloud (default below) or Nextcloud:
+#                  https://files.academiccloud.de/remote.php/dav/files/<USER-ID>
 # DOMAIN         - Public domain, e.g. https://learnmat.example.de
 # PORT           - HTTP port to listen on (default 80)
 # TRUST_PROXY    - Set to true behind a reverse proxy (NetBird), needed for per-IP rate limiting
