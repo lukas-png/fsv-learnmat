@@ -1,5 +1,6 @@
 import { ListMaterialDto } from '@/dtos/material.dto';
 import HttpException from '@exceptions/HttpException';
+import { logger } from '@utils/logger';
 import { Language, linksMail } from '@utils/mail-texts';
 import config from 'config';
 import { createClient, WebDAVClient } from "webdav";
@@ -16,8 +17,8 @@ export interface MaterialInfo extends ListMaterialDto {
 
 interface OcsShareResponse {
     ocs?: {
-        meta?: { status?: string };
-        data?: { file_target: string, url: string };
+        meta?: { status?: string, message?: string };
+        data?: { url: string };
     };
 }
 
@@ -76,14 +77,17 @@ class MaterialService {
         selectedFiles.forEach(file => statsService.record('modul', file.basename));
     }
 
-    // Creates a public link share (shareType=3) via the OCS API of the same server as accHost
+    // Creates a read-only public link share (shareType=3) via the OCS API of the same server as accHost.
+    // Works with ownCloud and Nextcloud: ownCloud reads "name", Nextcloud "label", each ignores the other
     private async createPublicShare(path: string, name: string, expire: Date): Promise<{name: string, url: string}> {
-        const ocsUrl = new URL("/ocs/v1.php/apps/files_sharing/api/v1/shares", config.get<string>('accHost'));
+        const ocsUrl = new URL("/ocs/v2.php/apps/files_sharing/api/v1/shares", config.get<string>('accHost'));
         ocsUrl.search = new URLSearchParams({
             format: "json",
             name,
+            label: name,
             path,
             shareType: "3",
+            permissions: "1",
             expireDate: expire.toISOString().slice(0, 10),
         }).toString();
 
@@ -96,13 +100,14 @@ class MaterialService {
             },
         });
 
-        const body: OcsShareResponse | undefined = response.ok ? await response.json().catch(() => undefined) : undefined;
+        const body: OcsShareResponse | undefined = await response.json().catch(() => undefined);
         const share = body?.ocs?.data;
-        if (body?.ocs?.meta?.status !== "ok" || !share) {
+        if (!response.ok || body?.ocs?.meta?.status !== "ok" || !share) {
+            logger.error(`Share for "${name}" failed: HTTP ${response.status}, ${body?.ocs?.meta?.message}`);
             throw new HttpException(502, `Freigabe für "${name}" konnte nicht erstellt werden`);
         }
 
-        return { name: share.file_target.replace("/", ""), url: share.url };
+        return { name, url: share.url };
     }
 
 }

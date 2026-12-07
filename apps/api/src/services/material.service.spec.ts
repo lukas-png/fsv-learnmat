@@ -2,10 +2,15 @@ import MaterialService from './material.service';
 
 const mockMail = jest.fn();
 const mockGetDirectoryContents = jest.fn();
+const mockLoggerError = jest.fn();
+
+const owncloudHost = 'https://sync.example.de/remote.php/nonshib-webdav';
+const nextcloudHost = 'https://sync.example.de/remote.php/dav/files/user';
+let mockAccHost = owncloudHost;
 
 jest.mock('config', () => ({
   get: (key: string) => ({
-    accHost: 'https://sync.example.de/remote.php/nonshib-webdav',
+    accHost: mockAccHost,
     accUsername: 'user',
     accPassword: 'pass',
   })[key],
@@ -17,6 +22,7 @@ jest.mock('./mail.service', () => ({
   __esModule: true,
   default: jest.fn(() => ({ mail: mockMail })),
 }));
+jest.mock('@utils/logger', () => ({ logger: { error: (message: string) => mockLoggerError(message) } }));
 
 const directory = [
   { filename: '/altklausuren', basename: 'altklausuren', type: 'directory', etag: '&quot;root&quot;' },
@@ -27,7 +33,7 @@ const directory = [
 
 const ocsOk = (name: string) => ({
   ok: true,
-  json: async () => ({ ocs: { meta: { status: 'ok' }, data: { file_target: '/' + name, url: 'https://sync.example.de/s/' + name } } }),
+  json: async () => ({ ocs: { meta: { status: 'ok' }, data: { url: 'https://sync.example.de/s/' + name } } }),
 });
 
 describe('MaterialService', () => {
@@ -37,6 +43,8 @@ describe('MaterialService', () => {
   beforeEach(() => {
     mockMail.mockReset().mockResolvedValue(undefined);
     mockGetDirectoryContents.mockReset().mockResolvedValue(directory);
+    mockLoggerError.mockReset();
+    mockAccHost = owncloudHost;
     fetchMock.mockReset();
     global.fetch = fetchMock as unknown as typeof fetch;
   });
@@ -51,17 +59,23 @@ describe('MaterialService', () => {
     ]);
   });
 
-  it('shares only the selected modules and mails the links', async () => {
+  it.each([
+    ['ownCloud', owncloudHost],
+    ['Nextcloud', nextcloudHost],
+  ])('shares only the selected modules and mails the links on %s', async (_, accHost) => {
+    mockAccHost = accHost;
     fetchMock.mockResolvedValueOnce(ocsOk('Mathematik I'));
 
     await service.createShares([{ name: 'Mathematik I', etag: 'ma1' }], 'max@uni-hildesheim.de');
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url.origin + url.pathname).toBe('https://sync.example.de/ocs/v1.php/apps/files_sharing/api/v1/shares');
+    expect(url.origin + url.pathname).toBe('https://sync.example.de/ocs/v2.php/apps/files_sharing/api/v1/shares');
     expect(url.searchParams.get('path')).toBe('/altklausuren/Mathematik I');
     expect(url.searchParams.get('name')).toBe('Mathematik I');
+    expect(url.searchParams.get('label')).toBe('Mathematik I');
     expect(url.searchParams.get('shareType')).toBe('3');
+    expect(url.searchParams.get('permissions')).toBe('1');
     expect(init.headers.Authorization).toBe('Basic ' + Buffer.from('user:pass').toString('base64'));
 
     const [to, , text] = mockMail.mock.calls[0];
@@ -96,7 +110,7 @@ describe('MaterialService', () => {
   });
 
   it('fails with 502 and sends no mail if the share cannot be created', async () => {
-    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ ocs: { meta: { status: 'failure' } } }) });
+    fetchMock.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ ocs: { meta: { status: 'failure' } } }) });
 
     await expect(service.createShares([{ name: 'Datenbanken', etag: 'db1' }], 'max@uni-hildesheim.de'))
       .rejects.toMatchObject({ status: 502 });
@@ -104,9 +118,10 @@ describe('MaterialService', () => {
   });
 
   it('fails with 502 on an HTTP error', async () => {
-    fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({}) });
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 403, json: async () => ({ ocs: { meta: { status: 'failure', message: 'Password required' } } }) });
 
     await expect(service.createShares([{ name: 'Datenbanken', etag: 'db1' }], 'max@uni-hildesheim.de'))
       .rejects.toMatchObject({ status: 502 });
+    expect(mockLoggerError).toHaveBeenCalledWith(expect.stringContaining('Password required'));
   });
 });

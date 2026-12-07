@@ -1,4 +1,4 @@
-import { cleanEnv, makeValidator, port, str } from 'envalid';
+import { cleanEnv, makeValidator, port, str, url } from 'envalid';
 
 // Anyone who knows the JWT secret can create access tokens for arbitrary addresses
 export const secretKey = makeValidator<string>(value => {
@@ -12,6 +12,9 @@ const validateEnv = () => {
     NODE_ENV: str(),
     PORT: port(),
     SECRET_KEY: secretKey(),
+    ACC_HOST: url(),
+    ACC_USERNAME: str(),
+    ACC_PASSWORD: str(),
   });
 };
 
